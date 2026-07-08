@@ -10,11 +10,13 @@ import { EntrevistasController } from './entrevistas.controller';
 import { INTERVIEW_LLM_PROVIDER } from './llm/interview-llm-provider.interface';
 import { RuleBasedInterviewProvider } from './llm/rule-based-interview.provider';
 import { AzureOpenAiInterviewProvider } from './llm/azure-openai-interview.provider';
+import { TestLlmEndpointProvider } from './llm/test-endpoint-interview.provider';
 import { CONTENT_SAFETY_CHECKER } from './content-safety/content-safety-checker.interface';
 import { BasicContentSafetyChecker } from './content-safety/basic-content-safety.checker';
 import { AzureContentSafetyChecker } from './content-safety/azure-content-safety.checker';
 import { SesionesModule } from '../sesiones/sesiones.module';
 import { EstudiosModule } from '../estudios/estudios.module';
+import { AuthModule } from '../auth/auth.module';
 
 const llmProviderFactory: Provider = {
   provide: INTERVIEW_LLM_PROVIDER,
@@ -26,6 +28,9 @@ const llmProviderFactory: Provider = {
         deployment: process.env.AZURE_OPENAI_DEPLOYMENT ?? '',
         apiVersion: process.env.AZURE_OPENAI_API_VERSION ?? '2024-08-01-preview',
       });
+    }
+    if (process.env.LLM_PROVIDER === 'test-endpoint') {
+      return new TestLlmEndpointProvider({ url: process.env.TEST_LLM_ENDPOINT_URL ?? '' });
     }
     return new RuleBasedInterviewProvider();
   },
@@ -47,7 +52,7 @@ const contentSafetyFactory: Provider = {
 };
 
 @Module({
-  imports: [TypeOrmModule.forFeature([EntrevistaIA, MensajeEntrevista]), SesionesModule, EstudiosModule],
+  imports: [TypeOrmModule.forFeature([EntrevistaIA, MensajeEntrevista]), SesionesModule, EstudiosModule, AuthModule],
   controllers: [InterviewController, EntrevistasController],
   providers: [
     EntrevistaOrchestratorService,

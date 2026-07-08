@@ -60,6 +60,10 @@
 
 **Ajuste encontrado durante la implementación de T034**: para que el researcher vea el debriefing sin el token de sesión del participante, se agregó `GET /interviews/{id}` (guardado, researcher/pm) en `EntrevistasController` — no estaba en el plan original de contratos.
 
+**Bug encontrado y corregido al hacer el boot en vivo (no lo detectaron los tests unitarios, que usan fakes en vez del contenedor de DI real):** `EntrevistasModule` no importaba `AuthModule`, así que `EntrevistasController` fallaba al arrancar porque `EntraIdAuthGuard` no podía resolver `LocalIdpService`. Corregido agregando `AuthModule` a los imports del módulo.
+
+**Tercer proveedor de IA agregado (T028/T033):** `TestLlmEndpointProvider` (`LLM_PROVIDER=test-endpoint`), para el endpoint POC "Test LLM" que compartió el equipo (wrapper propio, sin API key, no el SDK oficial de Azure OpenAI). Código y tests con `fetch` simulado completos; **no verificado contra el endpoint real** porque el entorno de build tiene bloqueada por política de red la salida a `*.azurewebsites.net` — se confirmó que el bloqueo es del proxy (403), no del código. Ver `plan.md`.
+
 ## Insights y auditoría (Fase C)
 
 - [ ] **T035** Modelar Hallazgo y Tag (TypeORM); indexar en Azure AI Search al crearse — archivo(s): `backend/src/insights/entities/` — satisface: FR-017
