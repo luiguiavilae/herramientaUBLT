@@ -7,6 +7,8 @@ import { EstudiosModule } from './estudios/estudios.module';
 import { SesionesModule } from './sesiones/sesiones.module';
 import { ScoringModule } from './scoring/scoring.module';
 import { EntrevistasModule } from './entrevistas/entrevistas.module';
+import { InsightsModule } from './insights/insights.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -20,6 +22,8 @@ import { EntrevistasModule } from './entrevistas/entrevistas.module';
     SesionesModule,
     ScoringModule,
     EntrevistasModule,
+    InsightsModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

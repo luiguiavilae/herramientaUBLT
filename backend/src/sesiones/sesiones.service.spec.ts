@@ -69,4 +69,14 @@ describe('SesionesService', () => {
       service.registrarRespuestaEncuesta(sesion.tokenAcceso, { preguntaId: 'q1', valor: '5' }),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  it('obtenerSinIniciar encuentra la sesion por id sin marcar fechaInicio', async () => {
+    const sesion = await service.crear({ estudioId: 'e1', participanteId: 'p1' });
+    const encontrada = await service.obtenerSinIniciar(sesion.id!);
+    expect(encontrada.fechaInicio).toBeNull();
+  });
+
+  it('obtenerSinIniciar lanza NotFoundException si el id no existe', async () => {
+    await expect(service.obtenerSinIniciar('id-inexistente')).rejects.toBeInstanceOf(NotFoundException);
+  });
 });

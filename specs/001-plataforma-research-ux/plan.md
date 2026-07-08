@@ -18,6 +18,7 @@ Aprovisionar Azure SQL y registrar la app en el Entra ID de BCP son pasos con de
 | Login de researcher/PM vía MSAL | `POST /auth/dev-login` — recibe `{sub, roles}` y devuelve un token válido; se autodeshabilita (403) si `AUTH_MODE != local` | El frontend lo llama automáticamente (`frontend/src/lib/devAuth.ts`) mientras `NEXT_PUBLIC_AUTH_MODE=local` |
 | Azure OpenAI (moderación de entrevista + resumen, FR-014/FR-016) | `RuleBasedInterviewProvider`: sigue la guía de tópicos línea por línea sin preguntas de seguimiento adaptativas reales; genera un resumen por plantilla, no por IA | `LLM_PROVIDER=rule-based` (backend, valor por defecto). `LLM_PROVIDER=azure-openai` usa `AzureOpenAiInterviewProvider` (SDK oficial) con `AZURE_OPENAI_ENDPOINT/API_KEY/DEPLOYMENT/API_VERSION`. `LLM_PROVIDER=test-endpoint` usa `TestLlmEndpointProvider`, un wrapper propio (no SDK oficial) para el endpoint POC "Test LLM" compartido por el equipo, sin API key, en `TEST_LLM_ENDPOINT_URL` |
 | Azure AI Content Safety (FR-014, NFR-002) | `BasicContentSafetyChecker`: bloquea números largos (posible cuenta/documento) y algunas palabras sensibles por lista fija, no clasificación de toxicidad real | `CONTENT_SAFETY_PROVIDER=basic` (valor por defecto). `CONTENT_SAFETY_PROVIDER=azure` usa `AzureContentSafetyChecker` con `AZURE_CONTENT_SAFETY_ENDPOINT/API_KEY` |
+| Azure AI Search (repositorio de insights, FR-017) | Búsqueda SQL simple (`LIKE` sobre `Hallazgo.texto` + join con `Tag`) directamente en Azure SQL/SQLite, sin motor de búsqueda separado. No hace búsqueda semántica ni ranking por relevancia | Siempre activo en `InsightsService` — no hay bandera de entorno; para pasar a Azure AI Search en el futuro habría que reemplazar la implementación de `buscar()` por una llamada al índice, sin cambiar el contrato del endpoint |
 
 Verificado en vivo (no solo con tests unitarios): arrancar el backend con este modo, y por HTTP real — crear estudio, agregar tarea, publicar, crear sesión, registrar consentimiento, registrar respuesta de tarea, recalcular y leer scores — igual que rechazar correctamente una petición sin token (401), con rol no autorizado (403), y una respuesta de sesión sin consentimiento previo (403, NFR-001). Para la Fase B: crear un estudio `ai_interview` con guía de tópicos, la entrevista arranca sola con la primera pregunta, avanza tópico por tópico con cada respuesta del participante, finaliza generando transcripción + resumen automáticamente, rechaza continuar una entrevista finalizada (400), y el guardrail de Content Safety bloquea un mensaje con datos sensibles antes de llegar al proveedor de IA.
 
@@ -29,7 +30,8 @@ Verificado en vivo (no solo con tests unitarios): arrancar el backend con este m
 3. Frontend: `NEXT_PUBLIC_AUTH_MODE=entra-id` + variables de Entra ID; esto hace que `apiClient` deje de llamar a `/auth/dev-login` (que además ya estaría rechazando peticiones por el paso 2).
 4. Eliminar o mantener deshabilitado `LocalAuthController`/`LocalIdpService` en el despliegue real — el código ya se autodeshabilita con `AUTH_MODE != local`, pero no deben quedar accesibles en un ambiente con datos reales de clientes (principio 1 de la constitución).
 5. Backend: `LLM_PROVIDER=azure-openai` + credenciales reales de Azure OpenAI; `CONTENT_SAFETY_PROVIDER=azure` + credenciales reales de Azure AI Content Safety.
-6. Re-ejecutar el smoke test end-to-end contra la infraestructura real antes de considerar la migración completa.
+6. Si el volumen de hallazgos crece más allá de lo que una búsqueda `LIKE` puede sostener con buena latencia, evaluar migrar `InsightsService.buscar()` a Azure AI Search (búsqueda semántica) — no es urgente para el v1.
+7. Re-ejecutar el smoke test end-to-end contra la infraestructura real antes de considerar la migración completa.
 
 ## Arquitectura
 
@@ -90,7 +92,7 @@ Autenticación: Entra ID (researchers/PMs) · enlace de un solo uso (participant
 - `GET /sessions/{token}/interview` (inicia la entrevista si no existe, o la retoma) · `POST /sessions/{token}/interview/messages` (turno de chat con la IA)
 - `GET /interviews/{id}` (vista de debriefing para researcher/pm, guardado — no requiere el token del participante)
 - `GET /studies/{id}/scores` · `POST /studies/{id}/scores/recalculate` (dispara el cálculo con los insumos agregados de las sesiones; sin este endpoint, `GET` no tendría nada que devolver la primera vez)
-- `GET /insights?query=&tags=` · `POST /insights/{id}/tags`
+- `POST /insights` (crea un hallazgo, con tags opcionales — no estaba en el plan original, necesario para poder alimentar el repositorio) · `GET /insights?query=&tags=&entrevistaId=` · `POST /insights/{id}/tags`
 - `GET /admin/scoring-config` · `PUT /admin/scoring-config` (publica nueva versión de rúbrica/ponderación)
 - `GET /admin/audit-log?participant_id=`
 
@@ -103,9 +105,9 @@ Autenticación: Entra ID (researchers/PMs) · enlace de un solo uso (participant
 | Motor de scoring + config versionada (Criterio/Peso) | FR-007, FR-008, FR-009, FR-010, FR-011, FR-012, FR-013 |
 | Servicio de Entrevista IA (Azure OpenAI, chat) | FR-014 |
 | Transcripción + resumen automático (Azure OpenAI) | FR-015, FR-016 |
-| Azure AI Search (repositorio de insights) | FR-017 |
+| Servicio de Insights (búsqueda SQL simple sobre Hallazgo/Tag) | FR-017 |
 | Servicio de Participantes + Consentimiento | FR-018, FR-019, NFR-001 |
-| RegistroAuditoria + Azure Monitor | FR-020, NFR-002 |
+| RegistroAuditoria (registrado explícitamente en `GET /interviews/{id}`, el único punto hoy donde un researcher accede a datos identificados de un participante) | FR-020, NFR-002 |
 | Enlace de acceso de un solo uso (sin cuenta) | FR-021 |
 | Entra ID + roles researcher/PM | FR-022 |
 

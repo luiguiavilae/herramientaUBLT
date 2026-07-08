@@ -17,6 +17,7 @@ import { AzureContentSafetyChecker } from './content-safety/azure-content-safety
 import { SesionesModule } from '../sesiones/sesiones.module';
 import { EstudiosModule } from '../estudios/estudios.module';
 import { AuthModule } from '../auth/auth.module';
+import { AdminModule } from '../admin/admin.module';
 
 const llmProviderFactory: Provider = {
   provide: INTERVIEW_LLM_PROVIDER,
@@ -52,7 +53,13 @@ const contentSafetyFactory: Provider = {
 };
 
 @Module({
-  imports: [TypeOrmModule.forFeature([EntrevistaIA, MensajeEntrevista]), SesionesModule, EstudiosModule, AuthModule],
+  imports: [
+    TypeOrmModule.forFeature([EntrevistaIA, MensajeEntrevista]),
+    SesionesModule,
+    EstudiosModule,
+    AuthModule,
+    AdminModule,
+  ],
   controllers: [InterviewController, EntrevistasController],
   providers: [
     EntrevistaOrchestratorService,

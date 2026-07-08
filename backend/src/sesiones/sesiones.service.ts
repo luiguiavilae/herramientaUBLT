@@ -43,6 +43,14 @@ export class SesionesService {
     return sesion;
   }
 
+  async obtenerSinIniciar(id: string): Promise<Sesion> {
+    const sesion = await this.sesiones.findOne({ where: { id } });
+    if (!sesion) {
+      throw new NotFoundException(`No existe una sesion con id ${id}`);
+    }
+    return sesion;
+  }
+
   async registrarConsentimiento(token: string, dto: RegistrarConsentimientoDto): Promise<Consentimiento> {
     const sesion = await this.obtenerPorToken(token);
     const consentimiento = await this.consentimientos.save(

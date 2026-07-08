@@ -17,16 +17,56 @@ interface EntrevistaDetalle {
   mensajes: Mensaje[];
 }
 
-export default function DebriefingPage({ params }: { params: { interviewId: string } }) {
-  const { interviewId } = params;
+interface Tag {
+  id: string;
+  nombre: string;
+}
+
+interface Hallazgo {
+  id: string;
+  texto: string;
+  tags: Tag[];
+}
+
+export default function DebriefingPage({ params }: { params: { id: string; interviewId: string } }) {
+  const { id: estudioId, interviewId } = params;
   const [entrevista, setEntrevista] = useState<EntrevistaDetalle | null>(null);
+  const [hallazgos, setHallazgos] = useState<Hallazgo[]>([]);
+  const [notaTexto, setNotaTexto] = useState('');
+  const [notaTags, setNotaTags] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  async function cargarHallazgos() {
+    const data = await apiRequest<Hallazgo[]>(`/insights?entrevistaId=${interviewId}`);
+    setHallazgos(data);
+  }
 
   useEffect(() => {
     apiRequest<EntrevistaDetalle>(`/interviews/${interviewId}`)
       .then(setEntrevista)
       .catch((err) => setError(err.message));
+    cargarHallazgos().catch((err) => setError(err.message));
   }, [interviewId]);
+
+  async function agregarNota() {
+    if (!notaTexto.trim()) return;
+    setError(null);
+    try {
+      const tags = notaTags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+      await apiRequest('/insights', {
+        method: 'POST',
+        body: { estudioId, entrevistaId: interviewId, texto: notaTexto, tags },
+      });
+      setNotaTexto('');
+      setNotaTags('');
+      await cargarHallazgos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo guardar la nota');
+    }
+  }
 
   if (error) {
     return <main role="alert">{error}</main>;
@@ -50,8 +90,27 @@ export default function DebriefingPage({ params }: { params: { interviewId: stri
         <pre>{entrevista.transcripcionRef ?? entrevista.mensajes.map((m) => `${m.rol}: ${m.texto}`).join('\n')}</pre>
       </section>
 
-      {/* Notas y etiquetas sobre la transcripción se agregan cuando exista el
-          repositorio de insights (Fase C, entidades Hallazgo/Tag) — ver tasks.md. */}
+      <section>
+        <h2>Notas y etiquetas</h2>
+        <ul>
+          {hallazgos.map((h) => (
+            <li key={h.id}>
+              {h.texto} — {h.tags.map((t) => t.nombre).join(', ') || '(sin etiquetas)'}
+            </li>
+          ))}
+          {hallazgos.length === 0 && <li>Todavía no hay notas.</li>}
+        </ul>
+
+        <label htmlFor="notaTexto">Nueva nota</label>
+        <textarea id="notaTexto" value={notaTexto} onChange={(e) => setNotaTexto(e.target.value)} />
+
+        <label htmlFor="notaTags">Etiquetas (separadas por coma)</label>
+        <input id="notaTags" value={notaTags} onChange={(e) => setNotaTags(e.target.value)} placeholder="onboarding, friccion" />
+
+        <button type="button" disabled={!notaTexto.trim()} onClick={agregarNota}>
+          Agregar nota
+        </button>
+      </section>
     </main>
   );
 }
