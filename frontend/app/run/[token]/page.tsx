@@ -1,19 +1,32 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { apiRequest } from '@/lib/apiClient';
 import { Tarea } from '@/lib/types';
 import { crearRegistradorDeEventos } from './tracking';
+
+interface Prototipo {
+  id: string;
+  proveedor: string;
+  urlEmbed: string;
+}
 
 interface EstudioParticipante {
   id: string;
   tipo: string;
   titulo: string;
   tareas: Tarea[];
+  prototipos: Prototipo[];
+}
+
+function urlEmbedFigma(urlPrototipo: string): string {
+  return `https://www.figma.com/embed?embed_host=herramientaublt&url=${encodeURIComponent(urlPrototipo)}`;
 }
 
 export default function RunnerPage({ params }: { params: { token: string } }) {
   const { token } = params;
+  const router = useRouter();
   const [estudio, setEstudio] = useState<EstudioParticipante | null>(null);
   const [consentimientoDado, setConsentimientoDado] = useState(false);
   const [tareaActual, setTareaActual] = useState(0);
@@ -27,9 +40,32 @@ export default function RunnerPage({ params }: { params: { token: string } }) {
       .catch((err) => setError(err.message));
   }, [token]);
 
+  // Captura los eventos que Figma Embed Kit 2.0 envia por postMessage (ver
+  // spike T005 en plan.md): NEW_STATE es confiable para reconstruir la ruta
+  // de navegacion; MOUSE_PRESS_OR_RELEASE es best-effort para el heatmap de
+  // clicks. Por ahora se guardan en memoria (registrador) para inspeccion —
+  // persistirlos en RespuestaTarea.eventosRef queda como trabajo futuro.
+  useEffect(() => {
+    function alRecibirMensaje(event: MessageEvent) {
+      if (event.origin !== 'https://www.figma.com') return;
+      const data = event.data as { type?: string; data?: Record<string, unknown> };
+      if (data?.type === 'NEW_STATE') {
+        registrador.registrarNavegacion({ tareaActual, ...(data.data ?? {}) });
+      } else if (data?.type === 'MOUSE_PRESS_OR_RELEASE') {
+        registrador.registrarClick({ tareaActual, ...(data.data ?? {}) });
+      }
+    }
+    window.addEventListener('message', alRecibirMensaje);
+    return () => window.removeEventListener('message', alRecibirMensaje);
+  }, [registrador, tareaActual]);
+
   async function aceptarConsentimiento() {
     try {
       await apiRequest(`/sessions/${token}/consent`, { method: 'POST', body: { versionTexto: 'v1' }, skipAuth: true });
+      if (estudio?.tipo === 'ai_interview') {
+        router.push(`/run/${token}/interview`);
+        return;
+      }
       setConsentimientoDado(true);
       setInicioTarea(Date.now());
     } catch (err) {
@@ -78,12 +114,31 @@ export default function RunnerPage({ params }: { params: { token: string } }) {
     return <main>Gracias por participar, el estudio ha finalizado.</main>;
   }
 
+  const prototipo = estudio.prototipos?.[0];
+
   return (
     <main>
       <h1>{estudio.titulo}</h1>
       <p>{tarea.enunciado}</p>
       <div>
-        {/* El embed real del prototipo (p. ej. Figma) se integra aqui; ver spike T005 sobre captura de eventos. */}
+        {prototipo ? (
+          prototipo.proveedor === 'figma' ? (
+            <iframe
+              title="Prototipo"
+              style={{ border: '1px solid #ccc', width: '100%', height: '600px' }}
+              src={urlEmbedFigma(prototipo.urlEmbed)}
+              allowFullScreen
+            />
+          ) : (
+            <iframe
+              title="Prototipo"
+              style={{ border: '1px solid #ccc', width: '100%', height: '600px' }}
+              src={prototipo.urlEmbed}
+            />
+          )
+        ) : (
+          <p>Este estudio no tiene un prototipo asociado todavía.</p>
+        )}
       </div>
       <button type="button" onClick={() => completarTarea(true)}>
         Completé la tarea

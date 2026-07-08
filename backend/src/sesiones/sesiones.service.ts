@@ -79,7 +79,7 @@ export class SesionesService {
     );
   }
 
-  private async exigirConsentimiento(token: string): Promise<Sesion> {
+  async exigirConsentimiento(token: string): Promise<Sesion> {
     const sesion = await this.obtenerPorToken(token);
     if (!sesion.consentimientoId) {
       throw new ForbiddenException('La sesion no tiene un consentimiento registrado');

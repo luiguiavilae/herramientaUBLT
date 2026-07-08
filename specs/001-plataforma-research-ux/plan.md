@@ -86,6 +86,7 @@ Autenticación: Entra ID (researchers/PMs) · enlace de un solo uso (participant
 - `POST /studies`, `GET /studies/{id}`, `PATCH /studies/{id}`, `POST /studies/{id}/publish`
 - `POST /studies/{id}/tasks`, `PATCH /tasks/{id}`
 - `POST /studies/{id}/survey-questions`
+- `POST /studies/{id}/prototypes` (asocia un prototipo, p. ej. un enlace de Figma — faltaba, encontrado en la revisión final)
 - `POST /sessions` (genera token de acceso) · `GET /sessions/{token}` (vista del participante) · `GET /sessions/{token}/study` (contenido del estudio visible para el participante: tareas, prototipo, encuesta — sin exponer el endpoint interno `/studies/{id}` que requiere rol researcher/pm)
 - `POST /sessions/{token}/consent`
 - `POST /sessions/{token}/task-responses` · `POST /sessions/{token}/survey-responses`
@@ -105,7 +106,7 @@ Autenticación: Entra ID (researchers/PMs) · enlace de un solo uso (participant
 | Motor de scoring + config versionada (Criterio/Peso) | FR-007, FR-008, FR-009, FR-010, FR-011, FR-012, FR-013 |
 | Servicio de Entrevista IA (Azure OpenAI, chat) | FR-014 |
 | Transcripción + resumen automático (Azure OpenAI) | FR-015, FR-016 |
-| Servicio de Insights (búsqueda SQL simple sobre Hallazgo/Tag) | FR-017 |
+| Servicio de Insights (búsqueda SQL simple sobre Hallazgo/Tag) | FR-015 (notas/etiquetas), FR-017 |
 | Servicio de Participantes + Consentimiento | FR-018, FR-019, NFR-001 |
 | RegistroAuditoria (registrado explícitamente en `GET /interviews/{id}`, el único punto hoy donde un researcher accede a datos identificados de un participante) | FR-020, NFR-002 |
 | Enlace de acceso de un solo uso (sin cuenta) | FR-021 |

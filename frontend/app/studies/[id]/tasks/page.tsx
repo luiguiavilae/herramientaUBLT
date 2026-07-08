@@ -10,6 +10,7 @@ export default function EditorTareasPage({ params }: { params: { id: string } })
   const [enunciado, setEnunciado] = useState('');
   const [criterioExito, setCriterioExito] = useState('');
   const [tiempoObjetivoSeg, setTiempoObjetivoSeg] = useState(60);
+  const [urlPrototipo, setUrlPrototipo] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   async function cargarEstudio() {
@@ -38,6 +39,20 @@ export default function EditorTareasPage({ params }: { params: { id: string } })
     }
   }
 
+  async function agregarPrototipo() {
+    setError(null);
+    try {
+      await apiRequest(`/studies/${estudioId}/prototypes`, {
+        method: 'POST',
+        body: { proveedor: 'figma', urlEmbed: urlPrototipo },
+      });
+      setUrlPrototipo('');
+      await cargarEstudio();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo agregar el prototipo');
+    }
+  }
+
   async function publicar() {
     setError(null);
     try {
@@ -56,6 +71,27 @@ export default function EditorTareasPage({ params }: { params: { id: string } })
     <main>
       <h1>{estudio.titulo}</h1>
       <p>Estado: {estudio.estado}</p>
+
+      <section>
+        <h2>Prototipo</h2>
+        <ul>
+          {estudio.prototipos?.map((p) => (
+            <li key={p.id}>
+              {p.proveedor}: {p.urlEmbed}
+            </li>
+          ))}
+        </ul>
+        <label htmlFor="urlPrototipo">Enlace del prototipo de Figma</label>
+        <input
+          id="urlPrototipo"
+          value={urlPrototipo}
+          onChange={(e) => setUrlPrototipo(e.target.value)}
+          placeholder="https://www.figma.com/proto/..."
+        />
+        <button type="button" disabled={!urlPrototipo} onClick={agregarPrototipo}>
+          Agregar prototipo
+        </button>
+      </section>
 
       <section>
         <h2>Tareas</h2>

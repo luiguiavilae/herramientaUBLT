@@ -22,13 +22,15 @@ describe('EstudiosService', () => {
   let estudios: ReturnType<typeof fakeRepo<any>>;
   let tareas: ReturnType<typeof fakeRepo<any>>;
   let preguntas: ReturnType<typeof fakeRepo<any>>;
+  let prototipos: ReturnType<typeof fakeRepo<any>>;
   let service: EstudiosService;
 
   beforeEach(() => {
     estudios = fakeRepo<any>();
     tareas = fakeRepo<any>();
     preguntas = fakeRepo<any>();
-    service = new EstudiosService(estudios as any, tareas as any, preguntas as any);
+    prototipos = fakeRepo<any>();
+    service = new EstudiosService(estudios as any, tareas as any, preguntas as any, prototipos as any);
   });
 
   it('crea un estudio en estado borrador', async () => {
@@ -55,5 +57,21 @@ describe('EstudiosService', () => {
 
   it('lanza NotFoundException si el estudio no existe', async () => {
     await expect(service.obtener('no-existe')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('agrega un prototipo (p. ej. un archivo de Figma) a un estudio existente', async () => {
+    const estudio = await service.crear({ tipo: TipoEstudio.PROTOTYPE_TEST, titulo: 'Checkout nuevo' }, 'user-1');
+    const prototipo = await service.agregarPrototipo(estudio.id!, {
+      proveedor: 'figma',
+      urlEmbed: 'https://www.figma.com/proto/abc123/Mi-Prototipo',
+    });
+    expect(prototipo.estudioId).toBe(estudio.id);
+    expect(prototipo.proveedor).toBe('figma');
+  });
+
+  it('lanza NotFoundException al agregar un prototipo a un estudio inexistente', async () => {
+    await expect(
+      service.agregarPrototipo('no-existe', { proveedor: 'figma', urlEmbed: 'https://www.figma.com/proto/x' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

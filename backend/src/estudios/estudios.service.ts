@@ -4,10 +4,12 @@ import { Repository } from 'typeorm';
 import { Estudio, EstadoEstudio } from './entities/estudio.entity';
 import { Tarea } from './entities/tarea.entity';
 import { PreguntaEncuesta } from './entities/pregunta-encuesta.entity';
+import { PrototipoRef } from './entities/prototipo-ref.entity';
 import { CreateEstudioDto } from './dto/create-estudio.dto';
 import { CreateTareaDto } from './dto/create-tarea.dto';
 import { UpdateTareaDto } from './dto/update-tarea.dto';
 import { CreatePreguntaEncuestaDto } from './dto/create-pregunta-encuesta.dto';
+import { CreatePrototipoRefDto } from './dto/create-prototipo-ref.dto';
 
 @Injectable()
 export class EstudiosService {
@@ -15,6 +17,7 @@ export class EstudiosService {
     @InjectRepository(Estudio) private readonly estudios: Repository<Estudio>,
     @InjectRepository(Tarea) private readonly tareas: Repository<Tarea>,
     @InjectRepository(PreguntaEncuesta) private readonly preguntas: Repository<PreguntaEncuesta>,
+    @InjectRepository(PrototipoRef) private readonly prototipos: Repository<PrototipoRef>,
   ) {}
 
   async crear(dto: CreateEstudioDto, creadoPor: string): Promise<Estudio> {
@@ -64,5 +67,11 @@ export class EstudiosService {
     await this.obtener(estudioId);
     const pregunta = this.preguntas.create({ ...dto, estudioId });
     return this.preguntas.save(pregunta);
+  }
+
+  async agregarPrototipo(estudioId: string, dto: CreatePrototipoRefDto): Promise<PrototipoRef> {
+    await this.obtener(estudioId);
+    const prototipo = this.prototipos.create({ ...dto, estudioId });
+    return this.prototipos.save(prototipo);
   }
 }

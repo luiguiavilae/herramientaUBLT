@@ -7,6 +7,14 @@ export interface Estudio {
   objetivo: string | null;
   estado: 'borrador' | 'publicado' | 'cerrado';
   tareas?: Tarea[];
+  prototipos?: PrototipoRef[];
+}
+
+export interface PrototipoRef {
+  id: string;
+  estudioId: string;
+  proveedor: string;
+  urlEmbed: string;
 }
 
 export interface Tarea {

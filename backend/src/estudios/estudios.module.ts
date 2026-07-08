@@ -8,11 +8,12 @@ import { EstudiosService } from './estudios.service';
 import { EstudiosController } from './estudios.controller';
 import { TareasController } from './tareas.controller';
 import { PreguntasEncuestaController } from './preguntas-encuesta.controller';
+import { PrototiposController } from './prototipos.controller';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Estudio, Tarea, PrototipoRef, PreguntaEncuesta]), AuthModule],
-  controllers: [EstudiosController, TareasController, PreguntasEncuestaController],
+  controllers: [EstudiosController, TareasController, PreguntasEncuestaController, PrototiposController],
   providers: [EstudiosService],
   exports: [EstudiosService],
 })
