@@ -22,14 +22,14 @@ export default function RunnerPage({ params }: { params: { token: string } }) {
   const registrador = useMemo(() => crearRegistradorDeEventos(), []);
 
   useEffect(() => {
-    apiRequest<EstudioParticipante>(`/sessions/${token}/study`)
+    apiRequest<EstudioParticipante>(`/sessions/${token}/study`, { skipAuth: true })
       .then(setEstudio)
       .catch((err) => setError(err.message));
   }, [token]);
 
   async function aceptarConsentimiento() {
     try {
-      await apiRequest(`/sessions/${token}/consent`, { method: 'POST', body: { versionTexto: 'v1' } });
+      await apiRequest(`/sessions/${token}/consent`, { method: 'POST', body: { versionTexto: 'v1' }, skipAuth: true });
       setConsentimientoDado(true);
       setInicioTarea(Date.now());
     } catch (err) {
@@ -46,6 +46,7 @@ export default function RunnerPage({ params }: { params: { token: string } }) {
       await apiRequest(`/sessions/${token}/task-responses`, {
         method: 'POST',
         body: { tareaId: tarea.id, tiempoSeg, exito },
+        skipAuth: true,
       });
       setTareaActual((i) => i + 1);
       setInicioTarea(Date.now());

@@ -14,12 +14,12 @@ export class Sesion {
   @Column({ type: 'varchar', length: 64, unique: true })
   tokenAcceso: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', length: 64, nullable: true })
   consentimientoId: string | null;
 
-  @Column({ type: 'datetime2', nullable: true })
+  @Column({ type: 'datetime', nullable: true })
   fechaInicio: Date | null;
 
-  @Column({ type: 'datetime2', nullable: true })
+  @Column({ type: 'datetime', nullable: true })
   fechaFin: Date | null;
 }

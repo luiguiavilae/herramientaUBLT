@@ -11,7 +11,7 @@ export class Consentimiento {
   @Column()
   estudioId: string;
 
-  @Column({ type: 'datetime2', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   fecha: Date;
 
   @Column({ type: 'varchar', length: 32 })

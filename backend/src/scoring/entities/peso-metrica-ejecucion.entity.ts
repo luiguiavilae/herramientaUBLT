@@ -21,9 +21,9 @@ export class PesoMetricaEjecucion {
   @Column({ type: 'float' })
   peso: number;
 
-  @Column({ type: 'datetime2', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   vigenteDesde: Date;
 
-  @Column({ type: 'datetime2', nullable: true })
+  @Column({ type: 'datetime', nullable: true })
   vigenteHasta: Date | null;
 }

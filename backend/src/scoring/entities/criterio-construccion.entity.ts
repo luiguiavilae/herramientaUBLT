@@ -20,9 +20,9 @@ export class CriterioConstruccion {
   @Column({ type: 'int' })
   pesoMax: number;
 
-  @Column({ type: 'datetime2', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   vigenteDesde: Date;
 
-  @Column({ type: 'datetime2', nullable: true })
+  @Column({ type: 'datetime', nullable: true })
   vigenteHasta: Date | null;
 }

@@ -50,7 +50,7 @@ export class Estudio {
   @Column({ type: 'float', nullable: true })
   scoreGeneral: number | null;
 
-  @Column({ type: 'datetime2', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   creadoEn: Date;
 
   @OneToMany(() => Tarea, (tarea) => tarea.estudio)

@@ -7,6 +7,25 @@
 - **Stack:** Frontend React + TypeScript (Next.js) con Fluent UI; backend NestJS (Node.js + TypeScript) con TypeORM; base de datos relacional Azure SQL Database; búsqueda/repositorio de insights en Azure AI Search; almacenamiento de grabaciones/eventos en Azure Blob Storage; IA en Azure OpenAI (dentro del tenant de BCP) + Azure AI Content Safety.
 - **Restricciones (de la constitución y del NFR-002):** ningún dato de participante con PII sale del perímetro de IA aprobado por BCP; toda regla de scoring es configuración versionada, no código; v1 no requiere arquitectura de alta escala (NFR-003).
 
+## Modo demo vs. modo real
+
+Aprovisionar Azure SQL y registrar la app en el Entra ID de BCP son pasos con dependencias externas (aprobación de infra/seguridad) que no bloquean demostrar que el resto del sistema funciona. Por eso el código soporta dos modos, elegidos por variables de entorno — **la lógica de negocio (entidades, servicios, guards, motor de scoring) es exactamente la misma en ambos modos**, solo cambia de dónde vienen los datos/credenciales:
+
+| Dependencia real | Sustituto de demo | Cómo se activa |
+|---|---|---|
+| Azure SQL Database | SQLite (archivo local, vía TypeORM) | `DB_DRIVER=sqlite` (backend, valor por defecto) |
+| Entra ID (tenant/app registration de BCP) | Identity provider local (`LocalIdpService`): firma JWT con una clave RSA generada en memoria al arrancar, mismo formato de claims (`sub`, `roles`) que Entra ID | `AUTH_MODE=local` (backend y frontend, valor por defecto) |
+| Login de researcher/PM vía MSAL | `POST /auth/dev-login` — recibe `{sub, roles}` y devuelve un token válido; se autodeshabilita (403) si `AUTH_MODE != local` | El frontend lo llama automáticamente (`frontend/src/lib/devAuth.ts`) mientras `NEXT_PUBLIC_AUTH_MODE=local` |
+
+Verificado en vivo (no solo con tests unitarios): arrancar el backend con este modo, y por HTTP real — crear estudio, agregar tarea, publicar, crear sesión, registrar consentimiento, registrar respuesta de tarea, recalcular y leer scores — igual que rechazar correctamente una petición sin token (401), con rol no autorizado (403), y una respuesta de sesión sin consentimiento previo (403, NFR-001).
+
+**Checklist de regularización** (cuando Azure SQL y el Entra ID de BCP estén aprovisionados):
+1. Backend: `DB_DRIVER=mssql` + completar `DB_HOST/DB_USERNAME/DB_PASSWORD/DB_NAME` reales; correr con `DB_SYNCHRONIZE=false` y usar migraciones de TypeORM en vez de sync automático.
+2. Backend: `AUTH_MODE=entra-id` + `ENTRA_TENANT_ID`/`ENTRA_CLIENT_ID` reales de la app registration de BCP.
+3. Frontend: `NEXT_PUBLIC_AUTH_MODE=entra-id` + variables de Entra ID; esto hace que `apiClient` deje de llamar a `/auth/dev-login` (que además ya estaría rechazando peticiones por el paso 2).
+4. Eliminar o mantener deshabilitado `LocalAuthController`/`LocalIdpService` en el despliegue real — el código ya se autodeshabilita con `AUTH_MODE != local`, pero no deben quedar accesibles en un ambiente con datos reales de clientes (principio 1 de la constitución).
+5. Re-ejecutar el smoke test end-to-end contra la infraestructura real antes de considerar la migración completa.
+
 ## Arquitectura
 
 ```
