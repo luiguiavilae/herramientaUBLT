@@ -1,0 +1,107 @@
+# Plan: Plataforma de investigación UX (testing de prototipos + entrevistas con IA + insights)
+
+**Spec relacionada:** `specs/001-plataforma-research-ux/spec.md`
+
+## Contexto técnico
+
+- **Stack:** Frontend React + TypeScript (Next.js) con Fluent UI; backend .NET 8 Web API; base de datos relacional Azure SQL Database; búsqueda/repositorio de insights en Azure AI Search; almacenamiento de grabaciones/eventos en Azure Blob Storage; IA en Azure OpenAI (dentro del tenant de BCP) + Azure AI Content Safety.
+- **Restricciones (de la constitución y del NFR-002):** ningún dato de participante con PII sale del perímetro de IA aprobado por BCP; toda regla de scoring es configuración versionada, no código; v1 no requiere arquitectura de alta escala (NFR-003).
+
+## Arquitectura
+
+```
+Frontend (Next.js)
+  → Servicio de Estudios       (FR-001..004, FR-022)
+  → Servicio de Sesiones       (FR-005, FR-006, FR-021)
+  → Motor de Scoring           (FR-007..013)
+  → Servicio de Entrevista IA  (FR-014, vía Azure OpenAI)
+  → Servicio de Insights       (FR-015..017, vía Azure AI Search)
+  → Servicio de Participantes  (FR-018, FR-019)
+  → Auditoría                  (FR-020, NFR-002)
+        ↓
+Azure SQL DB · Azure AI Search · Azure Blob Storage · Azure OpenAI + Content Safety
+Autenticación: Entra ID (researchers/PMs) · enlace de un solo uso (participantes)
+```
+
+## Modelo de datos
+
+**Estudio** `(id, tipo: prototype_test|five_second_test|ai_interview, titulo, objetivo, estado, creado_por, rubrica_version_id, ponderacion_version_id, score_construccion, score_ejecucion, score_general)`
+
+**Tarea** `(id, estudio_id, enunciado, criterio_exito, tiempo_objetivo_seg, orden)`
+
+**PrototipoRef** `(id, estudio_id, proveedor, url_embed)`
+
+**PreguntaEncuesta** `(id, estudio_id, tipo: cerrada|abierta|umux|umux_lite|seq, texto)`
+
+**Participante** `(id, tipo: empleado|cliente, datos_contacto_cifrados)`
+
+**Consentimiento** `(id, participante_id, estudio_id, fecha, version_texto)`
+
+**Sesion** `(id, estudio_id, participante_id, token_acceso, consentimiento_id, fecha_inicio, fecha_fin)`
+
+**RespuestaTarea** `(id, sesion_id, tarea_id, tiempo_seg, exito: bool, eventos_ref)`
+
+**RespuestaEncuesta** `(id, sesion_id, pregunta_id, valor)`
+
+**EntrevistaIA** `(id, estudio_id, sesion_id, guia_topicos, transcripcion_ref, resumen_ia, estado)`
+
+**MensajeEntrevista** `(id, entrevista_id, rol: participante|ia, texto, timestamp)`
+
+**Hallazgo** `(id, estudio_id, entrevista_id?, texto, tags[], creado_por)`
+
+**CriterioConstruccion** *(versionado)* `(id, version, nombre, descripcion, peso_max, vigente_desde, vigente_hasta)`
+
+**PesoMetricaEjecucion** *(versionado)* `(id, version, metrica, peso, formula_normalizacion, vigente_desde, vigente_hasta)`
+
+**RegistroAuditoria** `(id, usuario_id, participante_id, accion, timestamp, detalle)`
+
+## Contratos / interfaces (REST, alto nivel)
+
+- `POST /studies`, `GET /studies/{id}`, `PATCH /studies/{id}`, `POST /studies/{id}/publish`
+- `POST /studies/{id}/tasks`, `PATCH /tasks/{id}`
+- `POST /studies/{id}/survey-questions`
+- `POST /sessions` (genera token de acceso) · `GET /sessions/{token}` (vista del participante)
+- `POST /sessions/{token}/consent`
+- `POST /sessions/{token}/task-responses` · `POST /sessions/{token}/survey-responses`
+- `POST /sessions/{token}/interview/messages` (turno de chat con la IA)
+- `GET /studies/{id}/scores`
+- `GET /insights?query=&tags=` · `POST /insights/{id}/tags`
+- `GET /admin/scoring-config` · `PUT /admin/scoring-config` (publica nueva versión de rúbrica/ponderación)
+- `GET /admin/audit-log?participant_id=`
+
+## Trazabilidad a requisitos
+
+| Decisión de diseño | Requisito(s) que satisface |
+|---|---|
+| Servicio de Estudios (CRUD studies/tasks/surveys) | FR-001, FR-002, FR-003, FR-004, FR-022 |
+| Servicio de Sesiones + captura de eventos | FR-005, FR-006, FR-021 |
+| Motor de scoring + config versionada (Criterio/Peso) | FR-007, FR-008, FR-009, FR-010, FR-011, FR-012, FR-013 |
+| Servicio de Entrevista IA (Azure OpenAI, chat) | FR-014 |
+| Transcripción + resumen automático (Azure OpenAI) | FR-015, FR-016 |
+| Azure AI Search (repositorio de insights) | FR-017 |
+| Servicio de Participantes + Consentimiento | FR-018, FR-019, NFR-001 |
+| RegistroAuditoria + Azure Monitor | FR-020, NFR-002 |
+| Enlace de acceso de un solo uso (sin cuenta) | FR-021 |
+| Entra ID + roles researcher/PM | FR-022 |
+
+## Riesgos y alternativas consideradas
+
+- **Riesgo:** captura de clicks/ruta dentro del embed de Figma puede no ser viable al nivel de detalle de Maze (resuelve FR-006). — **Mitigación:** spike técnico temprano (ver Fase D); si no es viable, el reporte se degrada a tiempo + éxito/fracaso sin heatmap pixel-perfect, y se actualiza FR-006 en la spec.
+- **Riesgo:** región de Azure para alojar PII de clientes reales aún no confirmada con cumplimiento (no hay región Azure en Perú). — **Mitigación:** validar con el área de cumplimiento antes de aprovisionar infraestructura; no bloquea el desarrollo en un entorno de prueba sin datos reales.
+- **Riesgo:** uso de Azure OpenAI en conversaciones con clientes reales puede requerir una aprobación de seguridad adicional a la de uso interno. — **Mitigación:** habilitar Azure AI Content Safety desde el diseño y validar el flujo de aprobación en paralelo al desarrollo de Fase B.
+- **Riesgo:** una IA moderando una entrevista con un cliente real puede desviarse del tema o generar respuestas inapropiadas. — **Mitigación:** guía de tópicos como límite duro del prompt, Content Safety en cada turno, posibilidad de que un researcher intervenga/cierre la sesión en vivo.
+- **Alternativa descartada:** backend en Node/NestJS — se prefirió .NET 8 por integración más madura con Entra ID y Azure OpenAI en un contexto bancario, aunque unifica menos el lenguaje con el frontend.
+
+## Estrategia de pruebas
+
+- **Unitarias:** motor de scoring — normalización de cada métrica, combinación ponderada, versionado de rúbrica/ponderación (crítico por el principio de constitución sobre reglas de negocio configurables).
+- **Integración:** flujo completo estudio → sesión → respuestas → cálculo de score; flujo de entrevista IA → transcripción → resumen.
+- **Contrato:** el servicio de Entrevista IA respeta la guía de tópicos y no genera contenido bloqueado por Content Safety (casos de prueba adversariales).
+- **UAT manual:** un PM sin training en research crea y publica un estudio simple sin asistencia, validando FR-022 y el primer criterio de aceptación de la spec.
+
+## Fases de entrega
+
+1. **Fase A — Núcleo de testing:** Estudios, tareas, sesiones, encuestas, SEQ/UMUX, scoring (construcción + ejecución + general), enlace de acceso sin cuenta. Cubre FR-001 a FR-013, FR-018, FR-019, FR-021, FR-022.
+2. **Fase D — Spike de captura (en paralelo a Fase A):** validar viabilidad de heatmap/clicks sobre el prototipo elegido; ajusta el alcance real de FR-006.
+3. **Fase B — Entrevista moderada por IA:** chat con guía de tópicos, transcripción, resumen automático, debriefing. Cubre FR-014, FR-015, FR-016.
+4. **Fase C — Insights y auditoría:** repositorio buscable por texto/etiqueta, registro auditable de acceso a PII. Cubre FR-017, FR-020, NFR-002.
