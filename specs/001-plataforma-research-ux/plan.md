@@ -16,15 +16,18 @@ Aprovisionar Azure SQL y registrar la app en el Entra ID de BCP son pasos con de
 | Azure SQL Database | SQLite (archivo local, vía TypeORM) | `DB_DRIVER=sqlite` (backend, valor por defecto) |
 | Entra ID (tenant/app registration de BCP) | Identity provider local (`LocalIdpService`): firma JWT con una clave RSA generada en memoria al arrancar, mismo formato de claims (`sub`, `roles`) que Entra ID | `AUTH_MODE=local` (backend y frontend, valor por defecto) |
 | Login de researcher/PM vía MSAL | `POST /auth/dev-login` — recibe `{sub, roles}` y devuelve un token válido; se autodeshabilita (403) si `AUTH_MODE != local` | El frontend lo llama automáticamente (`frontend/src/lib/devAuth.ts`) mientras `NEXT_PUBLIC_AUTH_MODE=local` |
+| Azure OpenAI (moderación de entrevista + resumen, FR-014/FR-016) | `RuleBasedInterviewProvider`: sigue la guía de tópicos línea por línea sin preguntas de seguimiento adaptativas reales; genera un resumen por plantilla, no por IA | `LLM_PROVIDER=rule-based` (backend, valor por defecto). `LLM_PROVIDER=azure-openai` usa `AzureOpenAiInterviewProvider` con `AZURE_OPENAI_ENDPOINT/API_KEY/DEPLOYMENT/API_VERSION` |
+| Azure AI Content Safety (FR-014, NFR-002) | `BasicContentSafetyChecker`: bloquea números largos (posible cuenta/documento) y algunas palabras sensibles por lista fija, no clasificación de toxicidad real | `CONTENT_SAFETY_PROVIDER=basic` (valor por defecto). `CONTENT_SAFETY_PROVIDER=azure` usa `AzureContentSafetyChecker` con `AZURE_CONTENT_SAFETY_ENDPOINT/API_KEY` |
 
-Verificado en vivo (no solo con tests unitarios): arrancar el backend con este modo, y por HTTP real — crear estudio, agregar tarea, publicar, crear sesión, registrar consentimiento, registrar respuesta de tarea, recalcular y leer scores — igual que rechazar correctamente una petición sin token (401), con rol no autorizado (403), y una respuesta de sesión sin consentimiento previo (403, NFR-001).
+Verificado en vivo (no solo con tests unitarios): arrancar el backend con este modo, y por HTTP real — crear estudio, agregar tarea, publicar, crear sesión, registrar consentimiento, registrar respuesta de tarea, recalcular y leer scores — igual que rechazar correctamente una petición sin token (401), con rol no autorizado (403), y una respuesta de sesión sin consentimiento previo (403, NFR-001). Para la Fase B: crear un estudio `ai_interview` con guía de tópicos, la entrevista arranca sola con la primera pregunta, avanza tópico por tópico con cada respuesta del participante, finaliza generando transcripción + resumen automáticamente, rechaza continuar una entrevista finalizada (400), y el guardrail de Content Safety bloquea un mensaje con datos sensibles antes de llegar al proveedor de IA.
 
 **Checklist de regularización** (cuando Azure SQL y el Entra ID de BCP estén aprovisionados):
 1. Backend: `DB_DRIVER=mssql` + completar `DB_HOST/DB_USERNAME/DB_PASSWORD/DB_NAME` reales; correr con `DB_SYNCHRONIZE=false` y usar migraciones de TypeORM en vez de sync automático.
 2. Backend: `AUTH_MODE=entra-id` + `ENTRA_TENANT_ID`/`ENTRA_CLIENT_ID` reales de la app registration de BCP.
 3. Frontend: `NEXT_PUBLIC_AUTH_MODE=entra-id` + variables de Entra ID; esto hace que `apiClient` deje de llamar a `/auth/dev-login` (que además ya estaría rechazando peticiones por el paso 2).
 4. Eliminar o mantener deshabilitado `LocalAuthController`/`LocalIdpService` en el despliegue real — el código ya se autodeshabilita con `AUTH_MODE != local`, pero no deben quedar accesibles en un ambiente con datos reales de clientes (principio 1 de la constitución).
-5. Re-ejecutar el smoke test end-to-end contra la infraestructura real antes de considerar la migración completa.
+5. Backend: `LLM_PROVIDER=azure-openai` + credenciales reales de Azure OpenAI; `CONTENT_SAFETY_PROVIDER=azure` + credenciales reales de Azure AI Content Safety.
+6. Re-ejecutar el smoke test end-to-end contra la infraestructura real antes de considerar la migración completa.
 
 ## Arquitectura
 
@@ -82,7 +85,8 @@ Autenticación: Entra ID (researchers/PMs) · enlace de un solo uso (participant
 - `POST /sessions` (genera token de acceso) · `GET /sessions/{token}` (vista del participante) · `GET /sessions/{token}/study` (contenido del estudio visible para el participante: tareas, prototipo, encuesta — sin exponer el endpoint interno `/studies/{id}` que requiere rol researcher/pm)
 - `POST /sessions/{token}/consent`
 - `POST /sessions/{token}/task-responses` · `POST /sessions/{token}/survey-responses`
-- `POST /sessions/{token}/interview/messages` (turno de chat con la IA)
+- `GET /sessions/{token}/interview` (inicia la entrevista si no existe, o la retoma) · `POST /sessions/{token}/interview/messages` (turno de chat con la IA)
+- `GET /interviews/{id}` (vista de debriefing para researcher/pm, guardado — no requiere el token del participante)
 - `GET /studies/{id}/scores` · `POST /studies/{id}/scores/recalculate` (dispara el cálculo con los insumos agregados de las sesiones; sin este endpoint, `GET` no tendría nada que devolver la primera vez)
 - `GET /insights?query=&tags=` · `POST /insights/{id}/tags`
 - `GET /admin/scoring-config` · `PUT /admin/scoring-config` (publica nueva versión de rúbrica/ponderación)

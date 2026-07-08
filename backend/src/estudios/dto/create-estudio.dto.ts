@@ -13,4 +13,9 @@ export class CreateEstudioDto {
   @IsString()
   @MaxLength(1000)
   objetivo?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  guiaTopicos?: string;
 }

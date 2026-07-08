@@ -49,14 +49,16 @@
 
 ## Entrevista moderada por IA (Fase B)
 
-- [ ] **T027** Modelar EntrevistaIA y MensajeEntrevista (TypeORM) — archivo(s): `backend/src/entrevistas/entities/` — satisface: FR-014
-- [ ] **T028** Orquestador de chat con Azure OpenAI, guía de tópicos como límite del prompt — archivo(s): `backend/src/entrevistas/entrevista-orchestrator.service.ts` — satisface: FR-014
-- [ ] **T029** Integración de Azure AI Content Safety en cada turno — archivo(s): `backend/src/entrevistas/content-safety.filter.ts` — satisface: FR-014, NFR-002
-- [ ] **T030** Endpoint `POST /sessions/{token}/interview/messages` — archivo(s): `backend/src/entrevistas/interview.controller.ts` — satisface: FR-014
-- [ ] **T031 [P]** UI: chat de entrevista del lado del participante — archivo(s): `frontend/app/run/[token]/interview/` — satisface: FR-014
-- [ ] **T032** Transcripción automática al finalizar la entrevista — archivo(s): `backend/src/entrevistas/transcripcion.service.ts` — satisface: FR-015
-- [ ] **T033** Resumen automático de hallazgos vía Azure OpenAI — archivo(s): `backend/src/entrevistas/resumen.service.ts` — satisface: FR-016
-- [ ] **T034 [P]** UI: debriefing — notas y etiquetas sobre la transcripción — archivo(s): `frontend/app/studies/[id]/interviews/[interviewId]/` — satisface: FR-015
+- [x] **T027** Modelar EntrevistaIA y MensajeEntrevista (TypeORM) — archivo(s): `backend/src/entrevistas/entities/` — satisface: FR-014. También se agregó `guiaTopicos` a `Estudio` (no estaba en el modelo original; el researcher la define al crear el estudio, se copia a `EntrevistaIA` al iniciar la sesión).
+- [x] **T028** Orquestador de chat, guía de tópicos como límite del prompt — archivo(s): `backend/src/entrevistas/entrevista-orchestrator.service.ts` — satisface: FR-014. Implementado con un proveedor de IA intercambiable (`InterviewLlmProvider`): `RuleBasedInterviewProvider` (demo, por defecto) y `AzureOpenAiInterviewProvider` (real, `LLM_PROVIDER=azure-openai`) — ver `plan.md`.
+- [x] **T029** Integración de Content Safety en cada turno — archivo(s): `backend/src/entrevistas/content-safety/` — satisface: FR-014, NFR-002. Mismo patrón: `BasicContentSafetyChecker` (demo) y `AzureContentSafetyChecker` (real, `CONTENT_SAFETY_PROVIDER=azure`).
+- [x] **T030** Endpoint `GET /sessions/{token}/interview` (inicia/lee) y `POST /sessions/{token}/interview/messages` — archivo(s): `backend/src/entrevistas/interview.controller.ts` — satisface: FR-014
+- [x] **T031 [P]** UI: chat de entrevista del lado del participante — archivo(s): `frontend/app/run/[token]/interview/` — satisface: FR-014
+- [x] **T032** Transcripción automática al finalizar la entrevista — archivo(s): `backend/src/entrevistas/transcripcion.service.ts` — satisface: FR-015
+- [x] **T033** Resumen automático de hallazgos — archivo(s): `backend/src/entrevistas/resumen.service.ts` — satisface: FR-016. Usa el mismo `InterviewLlmProvider` que T028 (demo: resumen por plantilla; real: Azure OpenAI).
+- [x] **T034 [P]** UI: debriefing — archivo(s): `frontend/app/studies/[id]/interviews/[interviewId]/` — satisface: FR-015 (parcial). **Limitación encontrada:** muestra transcripción y resumen (de solo lectura), pero agregar notas/etiquetas requiere las entidades `Hallazgo`/`Tag` que recién se modelan en T035 (Fase C) — no se adelantó esa persistencia para no mezclar fases. La captura de notas/etiquetas queda pendiente de T035-T037.
+
+**Ajuste encontrado durante la implementación de T034**: para que el researcher vea el debriefing sin el token de sesión del participante, se agregó `GET /interviews/{id}` (guardado, researcher/pm) en `EntrevistasController` — no estaba en el plan original de contratos.
 
 ## Insights y auditoría (Fase C)
 

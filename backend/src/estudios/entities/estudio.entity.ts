@@ -29,6 +29,9 @@ export class Estudio {
   @Column({ type: 'varchar', length: 1000, nullable: true })
   objetivo: string | null;
 
+  @Column({ type: 'varchar', length: 4000, nullable: true })
+  guiaTopicos: string | null;
+
   @Column({ type: 'varchar', length: 32, default: EstadoEstudio.BORRADOR })
   estado: EstadoEstudio;
 

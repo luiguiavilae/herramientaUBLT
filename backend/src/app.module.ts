@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { EstudiosModule } from './estudios/estudios.module';
 import { SesionesModule } from './sesiones/sesiones.module';
 import { ScoringModule } from './scoring/scoring.module';
+import { EntrevistasModule } from './entrevistas/entrevistas.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ScoringModule } from './scoring/scoring.module';
     EstudiosModule,
     SesionesModule,
     ScoringModule,
+    EntrevistasModule,
   ],
 })
 export class AppModule {}
