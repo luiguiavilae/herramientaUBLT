@@ -98,5 +98,5 @@ Hoy la validación de decisiones de diseño depende de herramientas externas o d
 
 ## Preguntas abiertas
 
-- **[NEEDS CLARIFICATION - FR-006]**: viabilidad de captura de clicks/ruta sobre el prototipo según la plataforma de prototipado usada; si no es viable a nivel pixel, el reporte se degrada a métricas más gruesas (tiempo, éxito/fracaso) sin heatmap detallado. Se resuelve como spike técnico en la fase de Plan.
+- **[RESUELTO - FR-006]**: el spike técnico (ver `plan.md`) confirmó que la ruta entre pantallas y el tiempo por tarea se pueden capturar de forma confiable; el heatmap de clicks pixel-perfect depende de una API de Figma que en la práctica devuelve nulos en varios casos, así que queda como best-effort, no garantizado.
 - **[NEEDS CLARIFICATION - FR-020]**: nombre exacto del área/política de cumplimiento de BCP a la que debe alinearse el control de auditoría de acceso a PII.

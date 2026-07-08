@@ -4,7 +4,7 @@
 
 ## Contexto técnico
 
-- **Stack:** Frontend React + TypeScript (Next.js) con Fluent UI; backend .NET 8 Web API; base de datos relacional Azure SQL Database; búsqueda/repositorio de insights en Azure AI Search; almacenamiento de grabaciones/eventos en Azure Blob Storage; IA en Azure OpenAI (dentro del tenant de BCP) + Azure AI Content Safety.
+- **Stack:** Frontend React + TypeScript (Next.js) con Fluent UI; backend NestJS (Node.js + TypeScript) con TypeORM; base de datos relacional Azure SQL Database; búsqueda/repositorio de insights en Azure AI Search; almacenamiento de grabaciones/eventos en Azure Blob Storage; IA en Azure OpenAI (dentro del tenant de BCP) + Azure AI Content Safety.
 - **Restricciones (de la constitución y del NFR-002):** ningún dato de participante con PII sale del perímetro de IA aprobado por BCP; toda regla de scoring es configuración versionada, no código; v1 no requiere arquitectura de alta escala (NFR-003).
 
 ## Arquitectura
@@ -60,11 +60,11 @@ Autenticación: Entra ID (researchers/PMs) · enlace de un solo uso (participant
 - `POST /studies`, `GET /studies/{id}`, `PATCH /studies/{id}`, `POST /studies/{id}/publish`
 - `POST /studies/{id}/tasks`, `PATCH /tasks/{id}`
 - `POST /studies/{id}/survey-questions`
-- `POST /sessions` (genera token de acceso) · `GET /sessions/{token}` (vista del participante)
+- `POST /sessions` (genera token de acceso) · `GET /sessions/{token}` (vista del participante) · `GET /sessions/{token}/study` (contenido del estudio visible para el participante: tareas, prototipo, encuesta — sin exponer el endpoint interno `/studies/{id}` que requiere rol researcher/pm)
 - `POST /sessions/{token}/consent`
 - `POST /sessions/{token}/task-responses` · `POST /sessions/{token}/survey-responses`
 - `POST /sessions/{token}/interview/messages` (turno de chat con la IA)
-- `GET /studies/{id}/scores`
+- `GET /studies/{id}/scores` · `POST /studies/{id}/scores/recalculate` (dispara el cálculo con los insumos agregados de las sesiones; sin este endpoint, `GET` no tendría nada que devolver la primera vez)
 - `GET /insights?query=&tags=` · `POST /insights/{id}/tags`
 - `GET /admin/scoring-config` · `PUT /admin/scoring-config` (publica nueva versión de rúbrica/ponderación)
 - `GET /admin/audit-log?participant_id=`
@@ -86,11 +86,11 @@ Autenticación: Entra ID (researchers/PMs) · enlace de un solo uso (participant
 
 ## Riesgos y alternativas consideradas
 
-- **Riesgo:** captura de clicks/ruta dentro del embed de Figma puede no ser viable al nivel de detalle de Maze (resuelve FR-006). — **Mitigación:** spike técnico temprano (ver Fase D); si no es viable, el reporte se degrada a tiempo + éxito/fracaso sin heatmap pixel-perfect, y se actualiza FR-006 en la spec.
+- **Resuelto (spike T005) — captura de clicks/ruta sobre el embed de Figma (FR-006):** Figma Embed Kit 2.0 sí expone eventos de navegación (`NEW_STATE`/`PRESENTED_NODE_CHANGING`, con IDs de frame/nodo y timestamp) de forma confiable — suficiente para reconstruir la ruta entre pantallas y el tiempo por tarea. También expone un evento `MOUSE_PRESS_OR_RELEASE` con coordenadas de click relativas al frame (`nearestScrollingFrameMousePosition` + `nearestScrollingFrameOffset`), pero de forma **no confiable**: hay reportes documentados de la propia comunidad de Figma de que estas coordenadas vuelven `null` en varios prototipos aunque deberían poblarse ([Figma Forum](https://forum.figma.com/ask-the-community-7/embed-kit-2-0-mouse-press-or-release-returns-null-positions-36790)). **Decisión:** el v1 implementa la ruta/tiempo por tarea (confiable) como base del reporte; el heatmap de clicks se captura en modo best-effort usando `MOUSE_PRESS_OR_RELEASE` y se degrada con normalidad (sin heatmap, solo ruta) cuando la posición vuelve null — no se bloquea el desarrollo esperando una API más confiable. FR-006 en `spec.md` se mantiene igual ("en la medida en que la tecnología lo permita"); ya no es una pregunta abierta.
 - **Riesgo:** región de Azure para alojar PII de clientes reales aún no confirmada con cumplimiento (no hay región Azure en Perú). — **Mitigación:** validar con el área de cumplimiento antes de aprovisionar infraestructura; no bloquea el desarrollo en un entorno de prueba sin datos reales.
 - **Riesgo:** uso de Azure OpenAI en conversaciones con clientes reales puede requerir una aprobación de seguridad adicional a la de uso interno. — **Mitigación:** habilitar Azure AI Content Safety desde el diseño y validar el flujo de aprobación en paralelo al desarrollo de Fase B.
 - **Riesgo:** una IA moderando una entrevista con un cliente real puede desviarse del tema o generar respuestas inapropiadas. — **Mitigación:** guía de tópicos como límite duro del prompt, Content Safety en cada turno, posibilidad de que un researcher intervenga/cierre la sesión en vivo.
-- **Alternativa descartada:** backend en Node/NestJS — se prefirió .NET 8 por integración más madura con Entra ID y Azure OpenAI en un contexto bancario, aunque unifica menos el lenguaje con el frontend.
+- **Alternativa descartada:** backend en .NET 8 — se consideró primero por su integración madura con Entra ID y Azure OpenAI en un contexto bancario, pero el entorno de desarrollo usado para construir el v1 no tiene SDK de .NET disponible ni instalable, lo que impedía compilar y testear el código a medida que se escribía. Se optó por NestJS (Node.js + TypeScript), que también integra bien con Entra ID (MSAL) y Azure OpenAI, permite verificación inmediata (build/test reales), y unifica el lenguaje con el frontend (Next.js). Si en el futuro se dispone de un entorno con .NET SDK, esta decisión puede revisarse — no es un rechazo técnico de .NET, sino una restricción de la herramienta de construcción usada.
 
 ## Estrategia de pruebas
 
